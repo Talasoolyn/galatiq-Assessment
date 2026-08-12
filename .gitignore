@@ -4,3 +4,6 @@ inventory.db
 data/output/
 .env
 .venv/
+
+.DS_Store
+.Rhistory
