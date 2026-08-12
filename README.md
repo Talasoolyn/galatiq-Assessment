@@ -1,119 +1,92 @@
-# Galatiq Case: Invoice Processing Automation
+# Invoice Processing Automation — Galatiq Case
 
-## Background
+A working prototype that automates Acme Corp's four-stage manual invoice
+workflow (**ingest → validate → approve → pay**) using Grok as the
+reasoning engine, with hard business rules enforced in plain Python
+wherever a mistake would be costly.
 
-Acme Corp is a PE-backed manufacturing firm losing **$2M/year** on manual invoice processing. Invoices arrive via email as PDFs in messy formats with frequent errors. Staff manually extract data, validate against a legacy inventory database (inconsistent), obtain VP approval (via email chains), and process payment (via a banking API).
+## Why this matters (business impact)
 
-**Current pain points:**
-- 30% error rate
-- 5-day processing delays
-- Frustrated stakeholders
+Acme's current process — manual extraction, validation against a legacy
+inventory system, VP approval via email, manual payment — has a **30%
+error rate** and a **5-day turnaround**, costing roughly **$2M/year**.
 
-## Objective
+This prototype collapses that into a single automated pass per invoice
+(seconds, not days) while keeping a human-auditable trail at every step:
+- Every invoice's extracted fields, validation flags, and approval
+  reasoning are printed and retained — no black-box decisions.
+- The one rule Acme can't afford the model to get wrong (**invoices over
+  $10K need extra scrutiny**) is enforced in Python, not left to the LLM
+  to remember or apply consistently.
+- Every approval is checked twice: an initial decision, then a
+  self-critique pass before anything is treated as final — the same
+  "sanity check yourself" step a careful human reviewer does.
 
-Build a **multi-agent system** that automates the end-to-end invoice processing workflow. The system must run as a working prototype — not just designs or slides.
+The `data/output/batch_summary.csv` produced by the batch runner (below)
+is meant to be handed directly to a stakeholder as evidence the system
+catches the failure modes Acme is currently losing money on.
 
-## Workflow
+## Architecture
 
-The system should handle four stages:
-
-1. **Ingestion** — Extract structured data from invoice documents (PDFs, text files). Fields include: Vendor, Amount, Items (with quantities), and Due Date. Expect unstructured text, typos, missing data, and potentially fraudulent entries.
-
-2. **Validation** — Verify extracted data against a mock inventory database (SQLite). Flag mismatches such as quantity exceeding available stock or items not found in inventory.
-
-3. **Approval** — Simulate VP-level review with rule-based decision-making (e.g., invoices over $10K require additional scrutiny). The agent should reason through approval/rejection with a reflection or critique loop.
-
-4. **Payment** — If approved, call a mock payment function. If rejected, log the rejection with reasoning.
-
-## Technical Requirements
-
-- **LLM Integration**: Use xAI's Grok as the core reasoning engine (via the xAI API at https://grok.x.ai). Other models are acceptable if you don't have an API key.
-- **Multi-Agent Orchestration**: Use a framework such as LangGraph, CrewAI, AutoGen, or a custom solution.
-- **Agent Capabilities**: Function calling / tool use, structured outputs, and self-correction loops.
-- **Runtime**: Assume no internet for external APIs — simulate everything locally.
-- **Tech Stack**: Python (preferred), with libraries like `langchain`, `crewai`, `autogen`, `pdfplumber`, `PyMuPDF`, etc. Run locally — no cloud deployment.
-
-## Provided Resources
-
-### Mock Invoice Data
-
-Sample invoices are provided in the `data/invoices/` directory in various formats (PDF, CSV, JSON, TXT). Use these as inputs for testing. The data intentionally includes a mix of clean entries and problematic ones — identifying and handling issues is part of the challenge.
-
-### Mock Inventory Database (Required Setup)
-
-Before running the system, you **must** create a local SQLite database that the validation agent will check invoices against. The sample invoices in `data/invoices/` reference specific items and quantities — your database needs to contain matching inventory records so the validation stage can flag mismatches, out-of-stock items, and unknown products.
-
-Below is a starter schema and seed data that covers the core items referenced across the provided invoices:
-
-```python
-import sqlite3
-
-conn = sqlite3.connect('inventory.db')  # Persist to file so all agents can access it
-cursor = conn.cursor()
-
-cursor.execute('CREATE TABLE IF NOT EXISTS inventory (item TEXT PRIMARY KEY, stock INTEGER)')
-cursor.execute("""
-    INSERT INTO inventory VALUES
-    ('WidgetA', 15),
-    ('WidgetB', 10),
-    ('GadgetX', 5),
-    ('FakeItem', 0)
-""")
-conn.commit()
+```
+data/invoices/*  ──▶  ingestion.py   ──▶  validation.py   ──▶  approval.py   ──▶  payment.py
+                       (Grok: messy       (Python: check         (Grok: reason        (mock: pay
+                        text → clean       against SQLite          + self-critique      or log
+                        JSON fields)        inventory)              before deciding)     rejection)
 ```
 
-**Why this matters:** The sample invoices are designed to test your validation logic against this database. For example:
+Each stage is a plain Python module with one job and no hidden shared
+state — every function takes explicit inputs and returns a plain dict,
+so any stage can be tested, replaced, or run standalone.
 
-| Scenario | Invoice | What should happen |
-|---|---|---|
-| Normal order within stock | INV-1001, INV-1004, INV-1006 | Items found, quantities valid — passes validation |
-| Quantity exceeds stock | INV-1002 (requests 20× GadgetX, only 5 in stock) | Flagged as stock mismatch |
-| Fraudulent / zero-stock item | INV-1003 (references FakeItem, 0 stock) | Flagged as out of stock or suspicious |
-| Item not in database at all | INV-1008 (SuperGizmo, MegaSprocket), INV-1016 (WidgetC) | Flagged as unknown item |
-| Invalid data | INV-1009 (negative quantity) | Flagged as data integrity issue |
+| Stage | File | LLM involved? | What it does |
+|---|---|---|---|
+| 1. Ingestion | `ingestion.py` | Yes — Grok | Reads txt/json/csv/xml/pdf, extracts `vendor`, `amount`, `items`, `due_date` from messy/inconsistent text |
+| 2. Validation | `validation.py` | No — pure Python | Checks items/quantities against `inventory.db`; flags unknown items, stock mismatches, zero-stock items, negative quantities |
+| 3. Approval | `approval.py` | Yes — Grok, twice | Applies the $10K scrutiny rule in code, gets an initial Grok decision, then runs a self-critique pass before finalizing |
+| 4. Payment | `payment.py` | No | Mock-pays approved invoices; logs the rejection reason otherwise |
 
-You may extend the seed data with additional items or columns (e.g., unit price, category) to support richer validation — the above is the minimum needed to exercise the provided test invoices. If you want your system to also validate pricing or vendor information, consider adding tables for those as well.
+`main.py` wires all four stages together for a single invoice.
+`batch_test.py` runs every sample invoice through the full pipeline and
+prints/exports a summary table — the fastest way to see the system's
+behavior across every edge case at once.
+`console_ui.py` is purely cosmetic: color-coded console output, no
+pipeline logic lives there.
 
-### Mock Payment API
-
-```python
-def mock_payment(vendor, amount):
-    print(f"Paid {amount} to {vendor}")
-    return {"status": "success"}
-```
-
-### Grok API Setup
-
-```python
-from xai import Grok
-
-client = Grok(api_key="your_key")
-response = client.chat.completions.create(
-    model="grok-3",
-    messages=[{"role": "user", "content": "Reason about this..."}]
-)
-```
-
-## Running the System
-
-The system should be executable from the command line:
+## Setup
 
 ```bash
-python main.py --invoice_path=data/invoices/invoice1.txt
+pip install -r requirements.txt
+
+export XAI_API_KEY="xai-..."   # required — the pipeline will refuse to start without it
+
+python3 setup_db.py            # creates inventory.db (run once, or any time you want a clean slate)
 ```
 
-Output should include structured logs and results.
+## Running it
 
-## Evaluation Criteria
+Single invoice:
+```bash
+python3 main.py --invoice_path=data/invoices/invoice_1001.txt
+```
 
-- **Functionality** — Does the system work end-to-end?
-- **Code Quality** — Clean, testable, well-structured code with error handling and observability
-- **Agentic Sophistication** — LLM integration, multi-agent flow, tool use, self-correction loops
-- **Shipping Mindset** — Valuable MVP delivered under ambiguity; scope ruthlessly cut where needed
-- **Presentation** — Clear translation of technical decisions to business impact
-- **Above/Beyond** - Have you made it your own? Implemented additional features that make the solution feel great? Expanded assumptions? Added to test cases?
-- **UI/UX** - Users will understand and enjoy using this system.
+Every sample invoice at once, with a summary table + CSV export:
+```bash
+python3 batch_test.py
+```
 
-## Submission
+## Design decisions worth knowing about
 
-Submit your solution as a link to a public GitHub repository — GitHub only (github.com).
+- **The $10K scrutiny threshold is enforced in Python, not prompted.**
+  An LLM can be talked into ignoring or misremembering a policy; a
+  Python `if` statement can't. The model only ever sees the *result*
+  of that check ("this invoice requires high scrutiny because...").
+- **Self-critique before finalizing.** `approve_invoice()` makes an
+  initial decision, then explicitly asks Grok to double-check its own
+  reasoning against the scrutiny level before it's treated as final.
+  Both the initial and final decisions are kept (`_initial_decision`)
+  for audit purposes.
+- **Five input formats, not just PDF/text.** txt, json, csv, xml, and
+  pdf are all supported by the same `extract_invoice_fields()` call —
+  format-specific parsing is isolated to `read_raw_text()`, so Grok
+  only ever sees plain text.

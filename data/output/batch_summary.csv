@@ -1,0 +1,21 @@
+file,vendor,validation,decision,payment_status,issues
+data/invoices/invoice_1001.txt,Widgets Inc.,passed,approved,paid,none
+data/invoices/invoice_1002.txt,Gadgets Co.,flagged,rejected,not_paid,"GadgetX: requested 20, only 5 in stock — stock mismatch."
+data/invoices/invoice_1003.txt,Fraudster LLC,flagged,rejected,not_paid,FakeItem: zero stock on record — flagged as out of stock/suspicious.
+data/invoices/invoice_1004.json,Precision Parts Ltd.,passed,rejected,not_paid,none
+data/invoices/invoice_1004_revised.json,Precision Parts Ltd.,passed,approved,paid,none
+data/invoices/invoice_1005.json,Global Supply Chain Partners,flagged,rejected,not_paid,"GadgetX: requested 8, only 5 in stock — stock mismatch."
+data/invoices/invoice_1006.csv,Acme Industrial Supplies,passed,approved,paid,none
+data/invoices/invoice_1007.csv,MegaWidgets Corp,flagged,rejected,not_paid,"WidgetA: requested 20, only 15 in stock — stock mismatch.; WidgetB: requested 15, only 10 in stock — stock mismatch."
+data/invoices/invoice_1008.txt,NoProd Industries,flagged,rejected,not_paid,"SuperGizmo: unknown item, not found in inventory.; MegaSprocket: unknown item, not found in inventory."
+data/invoices/invoice_1009.json,?,flagged,rejected,not_paid,WidgetA: negative quantity (-5) — data integrity issue.
+data/invoices/invoice_1010.txt,Consolidated Materials Group,flagged,approved,paid,"WidgetA (rush order): unknown item, not found in inventory."
+data/invoices/invoice_1011.pdf,Summit Manufacturing Co.,passed,approved,paid,none
+data/invoices/invoice_1011.txt,Summit Manufacturing Co.,passed,approved,paid,none
+data/invoices/invoice_1012.pdf,QuickShip Distributers,flagged,rejected,not_paid,"Widget A: unknown item, not found in inventory.; Gadget X: unknown item, not found in inventory."
+data/invoices/invoice_1012.txt,QuickShip Distributers,flagged,rejected,not_paid,"Widget A: unknown item, not found in inventory.; Gadget X: unknown item, not found in inventory."
+data/invoices/invoice_1013.json,Atlas Industrial Supply,flagged,rejected,not_paid,"WidgetA: requested 22, only 15 in stock — stock mismatch.; WidgetB: requested 18, only 10 in stock — stock mismatch.; GadgetX: requested 9, only 5 in stock — stock mismatch."
+data/invoices/invoice_1013.pdf,Atlas Industrial Supply,flagged,rejected,not_paid,"WidgetA: requested 22, only 15 in stock — stock mismatch.; WidgetB: requested 18, only 10 in stock — stock mismatch.; GadgetX: requested 9, only 5 in stock — stock mismatch."
+data/invoices/invoice_1014.xml,TechParts International,passed,approved,paid,none
+data/invoices/invoice_1015.csv,Reliable Components Inc.,passed,approved,paid,none
+data/invoices/invoice_1016.json,Widgets Inc.,flagged,rejected,not_paid,"WidgetC: unknown item, not found in inventory."

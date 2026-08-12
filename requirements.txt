@@ -1,0 +1,3 @@
+openai>=1.0.0        # used as a thin client for xAI's OpenAI-compatible Grok API
+pdfplumber>=0.10.0    # PDF text extraction for the ingestion agent
+rich>=13.0.0          # optional: color-coded console output (falls back to plain print if missing)
